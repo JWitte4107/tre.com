@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Arcade Pro — Open Source Game Portal</title>
+  <meta name="description" content="A slick, single‑file open‑source game portal. Drop in iframe URLs or host HTML5 games. Search, filter, favorites, and a modal player." />
+  <style>
+    :root{
+      --bg:#0b0b0d;--panel:#141417;--muted:#1d1d23;--text:#e9e9ef;--sub:#b6b6c6;--brand:#7c5cff;--accent:#36d399;--danger:#ff5c7c;
+      --radius:16px;--radius-sm:10px;--shadow:0 6px 28px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:radial-gradient(1200px 1200px at 20% -10%,rgba(124,92,255,.15),transparent 40%),
+      radial-gradient(1000px 800px at 120% 10%,rgba(54,211,153,.08),transparent 35%),var(--bg);color:var(--text);
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif;}
+
+    header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,rgba(11,11,13,.95),rgba(11,11,13,.7));backdrop-filter:blur(8px);border-bottom:1px solid #1f1f26}
+    .wrap{max-width:1200px;margin:0 auto;padding:14px 18px;display:grid;grid-template-columns:220px 1fr;gap:14px;align-items:center}
+    .brand{display:flex;gap:10px;align-items:center;font-weight:700}
+    .logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--brand),#9e88ff);box-shadow:0 8px 24px rgba(124,92,255,.45)}
+    .brand span{letter-spacing:.3px}
+
+    .controls{display:grid;grid-template-columns:1fr 140px 140px 44px;gap:10px}
+    input[type="search"], select, button{height:42px;border-radius:12px;border:1px solid #272733;background:#101015;color:var(--text);padding:0 12px;outline:none}
+    input[type="search"]{padding-left:42px;background:linear-gradient(90deg,transparent 0 36px,#101015 36px),#101015 url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="%23b6b6c6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>') no-repeat 10px center}
+    .icon-btn{display:grid;place-items:center}
+    .icon-btn svg{width:20px;height:20px;stroke:#bdbdd1}
+
+    main{max-width:1200px;margin:16px auto 80px;padding:0 18px}
+    .chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
+    .chip{padding:8px 12px;border:1px solid #272733;border-radius:999px;background:#111117;color:var(--sub);cursor:pointer;font-size:.92rem}
+    .chip.active{border-color:var(--brand);color:#fff;box-shadow:inset 0 0 0 1px rgba(124,92,255,.6)}
+
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+    .card{background:linear-gradient(180deg,#141418,#0f0f13);border:1px solid #21212a;border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column}
+    .thumb{position:relative;aspect-ratio:16/9;background:#0d0d12}
+    .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(1.05)}
+    .badge{position:absolute;left:10px;top:10px;background:rgba(20,20,32,.8);backdrop-filter:blur(6px);padding:6px 10px;border-radius:999px;border:1px solid #2a2a34;font-size:.78rem}
+    .fav{position:absolute;right:10px;top:10px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:rgba(20,20,32,.75);border:1px solid #2a2a34;cursor:pointer}
+    .fav svg{width:18px;height:18px;fill:transparent;stroke:#c5c5d3}
+    .fav.active svg{fill:#ffd24d;stroke:#ffd24d;filter:drop-shadow(0 0 6px rgba(255,210,77,.4))}
+
+    .card .body{padding:12px 14px 14px;display:grid;gap:8px}
+    .title{font-weight:700;font-size:1.02rem}
+    .meta{color:var(--sub);font-size:.88rem}
+    .tagrow{display:flex;gap:8px;flex-wrap:wrap}
+    .tag{border:1px solid #262633;background:#12121a;color:#bfc0d4;padding:4px 8px;border-radius:999px;font-size:.76rem}
+    .playbtn{margin-top:6px;height:40px;border:none;border-radius:12px;background:linear-gradient(135deg,var(--brand),#9e88ff);color:#fff;font-weight:700;cursor:pointer}
+
+    .empty{opacity:.8;border:1px dashed #2a2a36;border-radius:var(--radius);padding:24px;text-align:center}
+
+    /* Modal */
+    .modal{position:fixed;inset:0;background:rgba(5,5,8,.8);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:18px}
+    .modal.show{display:flex}
+    .player{width:min(1100px,100%);height:min(76vh,800px);background:#0b0b10;border:1px solid #2a2a36;border-radius:var(--radius);overflow:hidden;display:grid;grid-template-rows:48px 1fr}
+    .player .bar{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#111119;border-bottom:1px solid #2a2a36}
+    .player .bar .left{display:flex;align-items:center;gap:10px}
+    .pill{padding:6px 10px;background:#191923;border:1px solid #2a2a36;border-radius:999px;color:#d7d7e6;font-size:.86rem}
+    .bar .actions{display:flex;gap:8px}
+    .ghost{height:36px;padding:0 12px;border-radius:10px;background:#151520;border:1px solid #2a2a36;color:#e9e9ef;cursor:pointer}
+    .danger{border-color:#3a1d28;background:#201218;color:#ff9bb0}
+    .frame{width:100%;height:100%;border:0}
+
+    footer{max-width:1200px;margin:28px auto;padding:0 18px 60px;color:#a7a7ba}
+    footer a{color:#cfcfff}
+
+    @media (max-width:920px){
+      .wrap{grid-template-columns:1fr}
+      .controls{grid-template-columns:1fr 1fr 1fr 44px}
+    }
+    @media (max-width:620px){
+      .controls{grid-template-columns:1fr 120px 44px}
+      .controls select.sort{display:none}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <span>Arcade Pro</span>
+      </div>
+      <div class="controls">
+        <input id="q" type="search" placeholder="Search games… (Hextris, 2048, Dino)" autocomplete="off" />
+        <select id="cat">
+          <option value="all">All Categories</option>
+          <option>Arcade</option>
+          <option>Puzzle</option>
+          <option>Runner</option>
+          <option>Strategy</option>
+          <option>Racing</option>
+          <option>Retro</option>
+        </select>
+        <select id="sort" class="sort">
+          <option value="pop">Sort: Popular</option>
+          <option value="az">Sort: A → Z</option>
+          <option value="new">Sort: Newest</option>
+        </select>
+        <button class="icon-btn" id="favToggle" title="Show favorites">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15 10 23 10 17 14 19 22 12 17 5 22 7 14 1 10 9 10 12 2"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="chips" id="chips"></div>
+    <section class="grid" id="grid" aria-live="polite"></section>
+    <div id="empty" class="empty" style="display:none">No games match your filters. Try clearing search or switching category.</div>
+  </main>
+
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Game player">
+    <div class="player">
+      <div class="bar">
+        <div class="left">
+          <span id="playTitle" class="pill">Loading…</span>
+          <span id="playMeta" class="pill" style="opacity:.85"></span>
+        </div>
+        <div class="actions">
+          <button class="ghost" id="openNew">Open in new tab</button>
+          <button class="ghost" id="fsBtn">Fullscreen</button>
+          <button class="ghost danger" id="closeBtn">Close</button>
+        </div>
+      </div>
+      <iframe id="frame" class="frame" allowfullscreen referrerpolicy="no-referrer"></iframe>
+    </div>
+  </div>
+
+  <footer>
+    <p><strong>Arcade Pro</strong> — single‑file portal. Add or edit games in the <code>GAMES</code> array below. Favorites are saved to your browser only.</p>
+    <p>Tip: Some external sites block embeds with <code>X‑Frame‑Options</code> or <code>Content‑Security‑Policy</code>. If a game won’t load in the modal, click “Open in new tab” or self‑host the game files.</p>
+  </footer>
+
+  <script>
+    /**
+     * === GAME CATALOG ===
+     * Add your games here. Each entry supports:
+     * id, title, src (iframe or local html), thumb (image url), category, tags[], year, author, license, popularity
+     */
+    const GAMES = [
+      {
+        id: 'hextris',
+        title: 'Hextris',
+        src: 'https://hextris.io',
+        thumb: 'https://raw.githubusercontent.com/Hextris/hextris/refs/heads/gh-pages/img/icon.png',
+        category: 'Puzzle', tags: ['tiles','hex','fast'], year: 2014,
+        author: 'Hextris Team', license: 'MIT', popularity: 98
+      },
+      {
+        id: '2048',
+        title: '2048 (Original)',
+        src: 'https://gabrielecirulli.github.io/2048/',
+        thumb: 'https://raw.githubusercontent.com/gabrielecirulli/2048/gh-pages/meta/og_image.png',
+        category: 'Puzzle', tags: ['numbers','merge'], year: 2014,
+        author: 'Gabriele Cirulli', license: 'MIT', popularity: 95
+      },
+      {
+        id: 'trex',
+        title: 'T‑Rex Runner',
+        src: 'https://wayou.github.io/t-rex-runner/',
+        thumb: 'https://raw.githubusercontent.com/wayou/t-rex-runner/gh-pages/assets/offline-sprite.png',
+        category: 'Runner', tags: ['chrome','endless'], year: 2016,
+        author: 'wayou', license: 'MIT', popularity: 92
+      },
+      {
+        id: 'hexgl',
+        title: 'HexGL (WebGL Racer)',
+        src: 'https://hexgl.bkcore.com/play/',
+        thumb: 'https://raw.githubusercontent.com/BKcore/HexGL/master/app/assets/img/screenshots/hexgl_02.jpg',
+        category: 'Racing', tags: ['webgl','fast'], year: 2013,
+        author: 'BKcore', license: 'GPLv3', popularity: 88
+      },
+      {
+        id: 'pacman',
+        title: 'Pacman HTML5',
+        src: 'https://shaunew.github.io/pacman/',
+        thumb: 'https://raw.githubusercontent.com/shaunew/pacman/master/assets/pacman.png',
+        category: 'Arcade', tags: ['maze','ghosts'], year: 2019,
+        author: 'shaunew', license: 'Open Source', popularity: 84
+      },
+      {
+        id: 'floppybird',
+        title: 'Floppy Bird',
+        src: 'https://nebezb.com/floppybird/',
+        thumb: 'https://raw.githubusercontent.com/nebez/floppybird/master/assets/sprites/splash.png',
+        category: 'Arcade', tags: ['flappy','infinite'], year: 2014,
+        author: 'nebez', license: 'MIT', popularity: 83
+      },
+      {
+        id: 'opensource-demo',
+        title: 'Embed any iFrame (GunSpin demo)',
+        src: 'https://ubg365.github.io/gunspin/play.html',
+        thumb: 'https://ubg365.github.io/gunspin/gunspin.png',
+        category: 'Arcade', tags: ['iframe','demo'], year: 2020,
+        author: 'Example', license: 'External', popularity: 80
+      },
+      // TEMPLATE — copy/paste and customize:
+      // {
+      //   id: 'your-id',
+      //   title: 'Your Game Name',
+      //   src: './games/yourgame/index.html',
+      //   thumb: './games/yourgame/cover.jpg',
+      //   category: 'Puzzle', tags: ['tag1','tag2'], year: 2025,
+      //   author: 'You', license: 'MIT', popularity: 50
+      // },
+    ];
+
+    // Derive unique tags for quick chips
+    const allTags = Array.from(new Set(GAMES.flatMap(g=>g.tags||[]))).slice(0,12);
+
+    // State
+    let state = {
+      q: '', cat: 'all', sort: 'pop', tag: null, showFav: false,
+      favs: new Set(JSON.parse(localStorage.getItem('arcade:favs')||'[]')),
+    };
+
+    const $ = sel => document.querySelector(sel);
+    const grid = $('#grid'); const empty = $('#empty');
+
+    // Build chips
+    const chipsEl = $('#chips');
+    chipsEl.innerHTML = '<span class="chip'+(!state.tag?' active':'')+'" data-tag="">All</span>' +
+      allTags.map(t=>`<span class="chip" data-tag="${t}">${t}</span>`).join('');
+    chipsEl.addEventListener('click', e=>{
+      const el = e.target.closest('.chip'); if(!el) return;
+      state.tag = el.dataset.tag || null;
+      chipsEl.querySelectorAll('.chip').forEach(c=>c.classList.toggle('active', c===el || (!state.tag && c.dataset.tag==='')));
+      render();
+    });
+
+    // Controls
+    $('#q').addEventListener('input', e=>{state.q=e.target.value.trim().toLowerCase(); render();});
+    $('#cat').addEventListener('change', e=>{state.cat=e.target.value; render();});
+    $('#sort').addEventListener('change', e=>{state.sort=e.target.value; render();});
+    $('#favToggle').addEventListener('click', ()=>{state.showFav=!state.showFav; $('#favToggle').classList.toggle('active', state.showFav); render();});
+
+    // Render grid
+    function render(){
+      let list = [...GAMES];
+      if(state.q){ list = list.filter(g=> g.title.toLowerCase().includes(state.q) || (g.tags||[]).some(t=>t.includes(state.q)) ); }
+      if(state.cat!=='all'){ list = list.filter(g=> g.category===state.cat); }
+      if(state.tag){ list = list.filter(g=> (g.tags||[]).includes(state.tag)); }
+      if(state.showFav){ list = list.filter(g=> state.favs.has(g.id)); }
+
+      if(state.sort==='az') list.sort((a,b)=> a.title.localeCompare(b.title));
+      else if(state.sort==='new') list.sort((a,b)=> (b.year||0)-(a.year||0));
+      else list.sort((a,b)=> (b.popularity||0)-(a.popularity||0));
+
+      grid.innerHTML = list.map(cardHTML).join('');
+      empty.style.display = list.length? 'none':'block';
+    }
+
+    function cardHTML(g){
+      const fav = state.favs.has(g.id) ? ' active' : '';
+      const tags = (g.tags||[]).slice(0,3).map(t=>`<span class="tag">${t}</span>`).join('');
+      const meta = `${g.category} • ${g.year||'N/A'}`;
+      return `
+      <article class="card" data-id="${g.id}">
+        <div class="thumb">
+          <img loading="lazy" src="${g.thumb||''}" alt="${g.title} cover" onerror="this.style.display='none'"/>
+          <span class="badge">${meta}</span>
+          <button class="fav${fav}" title="Toggle favorite" onclick="toggleFav('${g.id}', this)" aria-label="favorite ${g.title}">
+            <svg viewBox="0 0 24 24"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27z"/></svg>
+          </button>
+        </div>
+        <div class="body">
+          <div class="title">${g.title}</div>
+          <div class="meta">By ${g.author||'Unknown'} • ${g.license||'License?'}</div>
+          <div class="tagrow">${tags}</div>
+          <button class="playbtn" onclick="play('${g.id}')">Play</button>
+        </div>
+      </article>`;
+    }
+
+    // Favorites
+    window.toggleFav = function(id, btn){
+      if(state.favs.has(id)) state.favs.delete(id); else state.favs.add(id);
+      localStorage.setItem('arcade:favs', JSON.stringify(Array.from(state.favs)));
+      btn.classList.toggle('active');
+    }
+
+    // Player modal
+    const modal = $('#modal'); const frame = $('#frame');
+    const playTitle = $('#playTitle'); const playMeta = $('#playMeta');
+    window.play = function(id){
+      const g = GAMES.find(x=>x.id===id); if(!g) return;
+      playTitle.textContent = g.title;
+      playMeta.textContent = `${g.category} • ${g.year||'N/A'} • ${g.license||''}`;
+      frame.src = g.src; // NOTE: external sites may forbid embedding.
+      modal.classList.add('show');
+      document.body.style.overflow='hidden';
+    }
+    function close(){ frame.src='about:blank'; modal.classList.remove('show'); document.body.style.overflow='auto'; }
+    $('#closeBtn').addEventListener('click', close);
+    modal.addEventListener('click', e=>{ if(e.target===modal) close(); });
+    window.addEventListener('keydown', e=>{ if(e.key==='Escape' && modal.classList.contains('show')) close(); });
+
+    // Fullscreen & open new tab
+    $('#fsBtn').addEventListener('click', ()=>{
+      const el = frame;
+      const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+      if(req) req.call(el);
+    });
+    $('#openNew').addEventListener('click', ()=>{ window.open(frame.src, '_blank','noopener'); });
+
+    // Boot
+    render();
+  </script>
+</body>
+</html>
